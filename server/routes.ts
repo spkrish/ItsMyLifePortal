@@ -58,6 +58,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Database setup endpoint to create tables
+  app.post("/api/db-setup", async (req, res) => {
+    try {
+      const setupResult = await storage.setupDatabase();
+      res.json({
+        status: "success",
+        message: "Database tables created successfully",
+        details: setupResult
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error", 
+        message: error?.message || "Failed to setup database",
+        error: error
+      });
+    }
+  });
+
   // Get dashboard stats
   app.get("/api/stats", async (req, res) => {
     try {

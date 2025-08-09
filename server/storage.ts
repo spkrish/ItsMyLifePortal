@@ -17,6 +17,8 @@ import { db } from "./db";
 import { count, eq, desc, gte, isNotNull, isNull } from "drizzle-orm";
 
 export interface IStorage {
+  setupDatabase?(): Promise<any>;
+  
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
@@ -186,6 +188,74 @@ export class MemStorage implements IStorage {
 
 // PostgreSQL Storage Implementation
 class PostgreSQLStorage implements IStorage {
+  async setupDatabase(): Promise<any> {
+    try {
+      // Create tables using raw SQL since Drizzle kit has connection issues
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS "ItsMyLife"."users" (
+          "id" text PRIMARY KEY NOT NULL,
+          "username" text NOT NULL,
+          "email" text NOT NULL,
+          "displayName" text,
+          "profileImageUrl" text,
+          "createdAt" timestamp DEFAULT now() NOT NULL,
+          CONSTRAINT "users_username_unique" UNIQUE("username"),
+          CONSTRAINT "users_email_unique" UNIQUE("email")
+        );
+      `);
+
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS "ItsMyLife"."media_uploads" (
+          "id" text PRIMARY KEY NOT NULL,
+          "userId" text,
+          "type" text NOT NULL,
+          "url" text NOT NULL,
+          "cloudinaryPublicId" text,
+          "originalName" text,
+          "fileSize" integer,
+          "uploadedAt" timestamp DEFAULT now() NOT NULL,
+          "metadata" jsonb
+        );
+      `);
+
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS "ItsMyLife"."life_goals" (
+          "id" text PRIMARY KEY NOT NULL,
+          "userId" text,
+          "title" text NOT NULL,
+          "description" text,
+          "category" text NOT NULL,
+          "targetValue" integer,
+          "currentValue" integer DEFAULT 0 NOT NULL,
+          "progress" integer DEFAULT 0 NOT NULL,
+          "status" text DEFAULT 'active' NOT NULL,
+          "createdAt" timestamp DEFAULT now() NOT NULL,
+          "completedAt" timestamp
+        );
+      `);
+
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS "ItsMyLife"."activities" (
+          "id" text PRIMARY KEY NOT NULL,
+          "userId" text,
+          "type" text NOT NULL,
+          "title" text NOT NULL,
+          "description" text,
+          "metadata" jsonb,
+          "createdAt" timestamp DEFAULT now() NOT NULL
+        );
+      `);
+
+      return {
+        tablesCreated: ["users", "media_uploads", "life_goals", "activities"],
+        schema: "ItsMyLife"
+      };
+    } catch (error) {
+      console.error("Database setup error:", error);
+      throw error;
+    }
+  }
+
   async getUser(id: string): Promise<User | undefined> {
     const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
     return result[0];
