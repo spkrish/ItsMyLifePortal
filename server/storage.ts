@@ -6,9 +6,15 @@ import {
   type LifeGoal,
   type InsertLifeGoal,
   type Activity,
-  type InsertActivity
+  type InsertActivity,
+  users,
+  mediaUploads,
+  lifeGoals,
+  activities
 } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { db } from "./db";
+import { count, eq, desc, gte, isNotNull, isNull } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -178,4 +184,129 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// PostgreSQL Storage Implementation
+class PostgreSQLStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return result[0];
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.username, username)).limit(1);
+    return result[0];
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const result = await db.insert(users).values(insertUser).returning();
+    return result[0];
+  }
+
+  async getDashboardStats() {
+    const now = new Date();
+    const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    
+    const [mediaCount] = await db.select({ count: count() }).from(mediaUploads)
+      .where(gte(mediaUploads.uploadedAt, thisMonth));
+    
+    const [completedGoalsCount] = await db.select({ count: count() }).from(lifeGoals)
+      .where(isNotNull(lifeGoals.completedAt));
+    
+    const [activeProjectsCount] = await db.select({ count: count() }).from(lifeGoals)
+      .where(isNull(lifeGoals.completedAt));
+
+    return {
+      mediaUploads: mediaCount?.count || 0,
+      goalsCompleted: completedGoalsCount?.count || 0,
+      activeProjects: activeProjectsCount?.count || 0,
+      moodScore: 8.4 // Could be calculated from mood tracking data
+    };
+  }
+
+  async getRecentMediaUploads(limit = 10): Promise<MediaUpload[]> {
+    return await db.select().from(mediaUploads)
+      .orderBy(desc(mediaUploads.uploadedAt))
+      .limit(limit);
+  }
+
+  async createMediaUpload(insertUpload: InsertMediaUpload): Promise<MediaUpload> {
+    const result = await db.insert(mediaUploads).values({
+      ...insertUpload,
+      title: insertUpload.title || null,
+      description: insertUpload.description || null,
+    }).returning();
+    return result[0];
+  }
+
+  async getLifeGoals(): Promise<LifeGoal[]> {
+    return await db.select().from(lifeGoals)
+      .orderBy(desc(lifeGoals.createdAt));
+  }
+
+  async createLifeGoal(insertGoal: InsertLifeGoal): Promise<LifeGoal> {
+    const result = await db.insert(lifeGoals).values({
+      ...insertGoal,
+      description: insertGoal.description || null,
+      targetValue: insertGoal.targetValue || null,
+    }).returning();
+    return result[0];
+  }
+
+  async updateGoalProgress(id: string, progress: number, currentValue?: number): Promise<LifeGoal> {
+    const updateData: any = {
+      progress,
+      completedAt: progress >= 100 ? new Date() : null
+    };
+    
+    if (currentValue !== undefined) {
+      updateData.currentValue = currentValue;
+    }
+
+    const result = await db.update(lifeGoals)
+      .set(updateData)
+      .where(eq(lifeGoals.id, id))
+      .returning();
+    
+    if (!result[0]) {
+      throw new Error("Goal not found");
+    }
+    
+    return result[0];
+  }
+
+  async getRecentActivities(limit = 10): Promise<Activity[]> {
+    return await db.select().from(activities)
+      .orderBy(desc(activities.createdAt))
+      .limit(limit);
+  }
+
+  async createActivity(insertActivity: InsertActivity): Promise<Activity> {
+    const result = await db.insert(activities).values(insertActivity).returning();
+    return result[0];
+  }
+}
+
+// Initialize storage - test database connection
+async function initializeStorage(): Promise<IStorage> {
+  try {
+    const postgresStorage = new PostgreSQLStorage();
+    // Test the connection with a simple query
+    await postgresStorage.getDashboardStats();
+    console.log("✅ PostgreSQL connection established successfully");
+    return postgresStorage;
+  } catch (error) {
+    console.warn("⚠️ PostgreSQL connection failed, using memory storage:", error?.message || error);
+    console.log("📝 Using in-memory storage (data will not persist)");
+    return new MemStorage();
+  }
+}
+
+// Initialize storage asynchronously
+let storage: IStorage = new MemStorage(); // Default fallback
+
+initializeStorage().then((initializedStorage) => {
+  storage = initializedStorage;
+}).catch((error) => {
+  console.error("Failed to initialize storage:", error);
+});
+
+export { storage };

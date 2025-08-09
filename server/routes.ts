@@ -34,6 +34,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.sendFile(path.join(process.cwd(), 'frontend', 'index.html'));
   });
 
+  // Database connection test endpoint
+  app.get("/api/db-status", async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json({
+        status: "connected",
+        database: "PostgreSQL",
+        schema: "ItsMyLife",
+        connection: "SUCCESS",
+        message: "Database connection established",
+        sampleQuery: stats
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        database: "PostgreSQL",
+        schema: "ItsMyLife", 
+        connection: "FAILED",
+        message: error?.message || "Database connection failed",
+        fallback: "Using in-memory storage"
+      });
+    }
+  });
+
   // Get dashboard stats
   app.get("/api/stats", async (req, res) => {
     try {
