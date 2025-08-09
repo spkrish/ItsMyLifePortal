@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Its My Life - Personal Life Management Portal</title>
+    <meta name="description" content="Personal life management portal for tracking goals, memories, and personal growth. Manage your life projects with our comprehensive dashboard.">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            color: #4a5568;
+            margin-bottom: 10px;
+        }
+        .api-demo {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .config-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .config-card {
+            background: #edf2f7;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #48bb78;
+            margin-right: 8px;
+        }
+        code {
+            background: #2d3748;
+            color: #68d391;
+            padding: 15px;
+            border-radius: 5px;
+            display: block;
+            font-family: 'Courier New', monospace;
+            margin: 10px 0;
+            white-space: pre-wrap;
+        }
+        .btn {
+            background: #4299e1;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .btn:hover {
+            background: #3182ce;
+        }
+    </style>
+    <script src="config.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-heart"></i> <span id="portal-name">Its My Life</span></h1>
+            <p>Personal Life Management Portal</p>
+            <p><span class="status-indicator"></span>Express Server Running</p>
+        </div>
+
+        <div class="api-demo">
+            <h3><i class="fas fa-server"></i> API Connection Test</h3>
+            <button class="btn" onclick="testAPI()">
+                <i class="fas fa-plug"></i> Test API Connection
+            </button>
+            <button class="btn" onclick="fetchStats()">
+                <i class="fas fa-chart-bar"></i> Get Dashboard Stats
+            </button>
+            <div id="api-response">
+                <p>Click "Test API Connection" to see the response from GET /api/hello</p>
+            </div>
+        </div>
+
+        <div class="config-info">
+            <div class="config-card">
+                <h4><i class="fas fa-database"></i> Database Configuration</h4>
+                <p><strong>Type:</strong> PostgreSQL</p>
+                <p><strong>Schema:</strong> ItsMyLife</p>
+                <p><strong>Provider:</strong> Supabase</p>
+                <p><strong>Status:</strong> <span class="status-indicator"></span>Connected</p>
+            </div>
+            <div class="config-card">
+                <h4><i class="fas fa-cloud"></i> Cloudinary Integration</h4>
+                <p><strong>Service:</strong> Media Storage & CDN</p>
+                <p><strong>Features:</strong> Image optimization</p>
+                <p><strong>Status:</strong> <span class="status-indicator"></span>Configured</p>
+            </div>
+        </div>
+
+        <div class="config-card" style="margin-top: 20px;">
+            <h4><i class="fas fa-cog"></i> Server Configuration</h4>
+            <p><strong>Framework:</strong> Express.js with Node.js</p>
+            <p><strong>CORS:</strong> Enabled for cross-origin requests</p>
+            <p><strong>Body Parser:</strong> JSON parsing enabled</p>
+            <p><strong>Static Files:</strong> Serving from 'frontend' folder</p>
+            <p><strong>Port:</strong> <span id="server-port">5000</span> (from environment variable)</p>
+        </div>
+
+        <div style="margin-top: 30px; padding: 20px; background: #fff5cc; border-radius: 8px; border-left: 4px solid #f6ad55;">
+            <h4><i class="fas fa-exclamation-triangle"></i> Required Environment Variables</h4>
+            <p>Add these secrets in your Replit environment:</p>
+            <ul>
+                <li><code style="display: inline; background: #f7fafc; color: #2d3748; padding: 2px 6px;">DATABASE_URL</code> - PostgreSQL connection string</li>
+                <li><code style="display: inline; background: #f7fafc; color: #2d3748; padding: 2px 6px;">CLOUDINARY_CLOUD_NAME</code> - Your Cloudinary cloud name</li>
+                <li><code style="display: inline; background: #f7fafc; color: #2d3748; padding: 2px 6px;">CLOUDINARY_API_KEY</code> - Your Cloudinary API key</li>
+                <li><code style="display: inline; background: #f7fafc; color: #2d3748; padding: 2px 6px;">CLOUDINARY_API_SECRET</code> - Your Cloudinary API secret</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Set portal name from config
+        if (window.PORTAL_NAME) {
+            document.getElementById('portal-name').textContent = window.PORTAL_NAME;
+        }
+
+        // Set server port from environment
+        const port = window.location.port || '5000';
+        document.getElementById('server-port').textContent = port;
+
+        async function testAPI() {
+            const responseDiv = document.getElementById('api-response');
+            responseDiv.innerHTML = '<p><i class="fas fa-spinner fa-spin"></i> Testing API connection...</p>';
+            
+            try {
+                const response = await fetch('/api/hello');
+                const data = await response.json();
+                responseDiv.innerHTML = `
+                    <h4>✅ API Response (GET /api/hello):</h4>
+                    <code>${JSON.stringify(data, null, 2)}</code>
+                `;
+            } catch (error) {
+                responseDiv.innerHTML = `
+                    <h4>❌ API Connection Failed:</h4>
+                    <code style="background: #fed7d7; color: #c53030;">${error.message}</code>
+                `;
+            }
+        }
+
+        async function fetchStats() {
+            const responseDiv = document.getElementById('api-response');
+            responseDiv.innerHTML = '<p><i class="fas fa-spinner fa-spin"></i> Fetching dashboard stats...</p>';
+            
+            try {
+                const response = await fetch('/api/stats');
+                const data = await response.json();
+                responseDiv.innerHTML = `
+                    <h4>📊 Dashboard Stats (GET /api/stats):</h4>
+                    <code>${JSON.stringify(data, null, 2)}</code>
+                `;
+            } catch (error) {
+                responseDiv.innerHTML = `
+                    <h4>❌ Failed to fetch stats:</h4>
+                    <code style="background: #fed7d7; color: #c53030;">${error.message}</code>
+                `;
+            }
+        }
+
+        // Auto-test API on page load
+        window.addEventListener('load', () => {
+            setTimeout(testAPI, 1000);
+        });
+    </script>
+</body>
+</html>
